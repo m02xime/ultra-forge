@@ -1,0 +1,19 @@
+{
+  "name": "ultra-forge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Nemotron 3 Ultra imagine un monde, écrit son shader GLSL et le fait tourner sur ton GPU, en direct.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/m02xime/ultra-forge.git"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "mock": "node server.mjs --mock"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
