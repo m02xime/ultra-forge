@@ -92,12 +92,14 @@ const VISUAL_DIAGNOSIS = {
   dark: 'The frame is almost uniformly dark, so no geometry is visible.',
   flat: 'The frame is almost uniform: there is no visible shape or structure.',
   bright: 'The frame is almost entirely white: it is overexposed.',
+  empty: 'The frame shows no shape at all: only a smooth gradient or uniform haze, with no edges anywhere, so no surface of the scene is visible.',
 };
 
 const VISUAL_CAUSES = {
   dark: 'Common causes: the camera sits inside a solid (the distance field is negative at the camera, for example a ceiling or wall plane with the wrong sign), so every ray stops at the first step; the march never reaches a surface; fog far too dense; lights far too weak; or a color grade that multiplies the whole image by a dark color.',
   flat: 'Common causes: every ray stops at the first step because the camera is inside a solid, every ray misses the scene, or fog completely hides the geometry.',
   bright: 'Common causes: missing tonemapping, light or glow accumulation far too strong, or fog that adds light without limit.',
+  empty: 'Common causes: the distance field is positive everywhere, so rays never hit anything (for an enclosed space, combining floor, ceiling and walls with max() instead of min() deletes them all; the solids of a scene are combined with min()); the subject is behind the camera or far outside the view; or fog hides every surface.',
 };
 
 // Retour envoyé au modèle quand le shader compile mais que la vérification échoue.
@@ -109,6 +111,7 @@ export function checkRequest({ visual, perf, ms1080 }, m) {
       `- average brightness: ${m.mean.toFixed(1)} / 255; 1 % of pixels are darker than ${m.p1} / 255 and 1 % are brighter than ${m.p99} / 255`,
       `- contrast (standard deviation of brightness): ${m.std.toFixed(1)} / 255`,
       `- pure black pixels: ${m.black.toFixed(0)} %, pure white pixels: ${m.white.toFixed(0)} %`,
+      `- pixels on a visible edge: ${(m.detail ?? 0).toFixed(2)} % (a frame with visible shapes has at least several percent)`,
       VISUAL_DIAGNOSIS[visual],
       VISUAL_CAUSES[visual],
     );

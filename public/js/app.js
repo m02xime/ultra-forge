@@ -2,7 +2,7 @@
 
 import { Renderer } from './renderer.js';
 import { streamForge, liveView, parseOutput, canonicalAnswer, evolveRequest, formatReminder, repairRequest, checkRequest } from './forge.js';
-import { autoFixIntLiterals } from './autofix.js';
+import { autoFix } from './autofix.js';
 import { highlightGLSL } from './highlight.js';
 import { errorLines } from './shaders.js';
 
@@ -528,6 +528,8 @@ function assess(m) {
   if (m.mean < 14 && m.p99 < 40) visual = 'dark';
   else if (m.std < 4 && m.p99 - m.p1 < 16) visual = 'flat';
   else if (m.mean > 235) visual = 'bright';
+  // Vide : aucun bord net nulle part (dégradé ou brume uniforme), aucune surface visible.
+  else if (m.detail != null && m.detail < 0.3) visual = 'empty';
   const perf = ms1080 > DANGER_MS_1080 ? 'danger' : ms1080 > SLOW_MS_1080 ? 'slow' : null;
   return { visual, perf, ms1080 };
 }
@@ -550,6 +552,7 @@ function describeIssue(check, m) {
   if (check.visual === 'dark') parts.push(`image presque noire (luminosité ${Math.round(m.mean)} sur 255)`);
   if (check.visual === 'flat') parts.push(`image uniforme, aucune forme visible (contraste ${m.std.toFixed(1)})`);
   if (check.visual === 'bright') parts.push(`image surexposée (luminosité ${Math.round(m.mean)} sur 255)`);
+  if (check.visual === 'empty') parts.push('image vide, aucune forme visible (dégradé sans aucun contour)');
   if (check.perf === 'slow') parts.push(`rendu trop lent (${fmtMs(check.ms1080)} par image en 1080p)`);
   if (check.perf === 'danger') parts.push(`rendu beaucoup trop lourd (${fmtMs(check.ms1080)} par image en 1080p)`);
   return parts.join(' et ');
@@ -669,14 +672,21 @@ async function forge(rawText) {
       await frames(2);
       let result = renderer.compileScene(parsed.code);
       if (!result.ok) {
-        // Erreur la plus fréquente (entier au lieu d'un décimal) : corrigée sur place si possible.
-        const fix = autoFixIntLiterals(parsed.code, result.log, (code) => renderer.compileScene(code));
+        // Erreurs les plus fréquentes (entier au lieu d'un décimal, variable nommée comme une
+        // fonction de base) : corrigées sur place si possible.
+        const fix = autoFix(parsed.code, result.log, (code) => renderer.compileScene(code));
         if (fix) {
           parsed = { ...parsed, code: fix.code };
           result = fix.result;
-          run.localFixes += fix.count;
+          run.localFixes += fix.count + fix.uints + fix.arrays + fix.renamed.length;
           setCode(parsed.code);
-          thoughtSection(`Retouche locale : ${fix.count} nombre${fix.count > 1 ? 's' : ''} entier${fix.count > 1 ? 's' : ''} écrit${fix.count > 1 ? 's' : ''} sans décimale, corrigé${fix.count > 1 ? 's' : ''} sans repasser par le modèle`);
+          const what = [];
+          if (fix.count) what.push(`${fix.count} nombre${fix.count > 1 ? 's' : ''} entier${fix.count > 1 ? 's' : ''} écrit${fix.count > 1 ? 's' : ''} sans décimale`);
+          if (fix.uints) what.push(`${fix.uints} entier${fix.uints > 1 ? 's' : ''} non signé${fix.uints > 1 ? 's' : ''} sans suffixe u`);
+          if (fix.arrays) what.push(`${fix.arrays} tableau${fix.arrays > 1 ? 'x' : ''} initialisé${fix.arrays > 1 ? 's' : ''} avec des accolades`);
+          if (fix.renamed.length) what.push(`variable${fix.renamed.length > 1 ? 's' : ''} ${fix.renamed.map((n) => `« ${n} »`).join(', ')} renommée${fix.renamed.length > 1 ? 's' : ''} (nom réservé à une fonction de GLSL)`);
+          const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} et ${what.at(-1)}` : what[0];
+          thoughtSection(`Retouche locale : ${list}, sans repasser par le modèle`);
         }
       }
 

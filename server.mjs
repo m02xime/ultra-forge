@@ -20,7 +20,7 @@ const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const portArg = process.argv.find((a) => a.startsWith('--port='));
 const PORT = Number(portArg?.slice(7)) || Number(process.env.PORT) || 5177;
 const HOST = process.env.HOST || '127.0.0.1';
-const MAX_TOKENS = Number(process.env.MAX_TOKENS) || 16000;
+const MAX_TOKENS = Number(process.env.MAX_TOKENS) || 32000;
 const DEFAULT_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
 const MOCK = process.argv.includes('--mock') || process.env.MOCK === '1';
 

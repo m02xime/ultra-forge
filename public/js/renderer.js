@@ -243,6 +243,7 @@ export class Renderer {
       p99: Math.max(...frames.map((f) => f.p99)),
       black: avg('black'),
       white: avg('white'),
+      detail: Math.max(...frames.map((f) => f.detail)),
     };
   }
 
@@ -282,15 +283,26 @@ export class Renderer {
     const px = new Uint8Array(w * h * 4);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const hist = new Uint32Array(256);
+    const luma = new Uint8Array(w * h);
     let sum = 0;
     let sum2 = 0;
-    for (let i = 0; i < px.length; i += 4) {
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) {
       const l = Math.round(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]);
+      luma[j] = l;
       hist[l]++;
       sum += l;
       sum2 += l * l;
     }
     const n = w * h;
+    // Détail : part des pixels sur un bord net (écart de luminosité avec le voisin de droite ou du
+    // dessous). Une image sans aucune forme (dégradé, brouillard uniforme) en a presque zéro.
+    let edges = 0;
+    for (let y = 0; y < h - 1; y++) {
+      for (let x = 0; x < w - 1; x++) {
+        const k = y * w + x;
+        if (Math.abs(luma[k] - luma[k + 1]) + Math.abs(luma[k] - luma[k + w]) > 6) edges++;
+      }
+    }
     const mean = sum / n;
     const pct = (q) => {
       let acc = 0;
@@ -311,6 +323,7 @@ export class Renderer {
       p99: pct(0.99),
       black: (100 * black) / n,
       white: (100 * white) / n,
+      detail: (100 * edges) / ((w - 1) * (h - 1)),
     };
   }
 

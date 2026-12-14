@@ -10,8 +10,8 @@ Ce que la démo montre du modèle :
 
 - **Le raisonnement en direct.** Le panneau de gauche affiche la réflexion du modèle mot par mot : composition, éclairage, budget de calcul, pièges du langage GLSL.
 - **Du code exécutable.** Le shader s'écrit dans le panneau de droite, puis il est compilé par ton GPU et tourne à 60 images par seconde.
-- **L'auto-correction.** Si le compilateur refuse le shader, son journal d'erreurs est renvoyé au modèle, qui corrige son propre code. La boucle s'affiche en magenta. L'erreur la plus fréquente, un nombre entier écrit là où il faut un décimal (`float x = 0;`), est d'abord corrigée sur place en quelques millisecondes, sans aller-retour avec le modèle ; la retouche n'est gardée que si le shader compile ensuite entièrement, et elle est signalée dans le panneau de réflexion.
-- **La vérification de l'image.** Un shader peut compiler et ne rien montrer. Avant de l'afficher, Ultra Forge le rend hors écran à trois instants et mesure sur ton GPU sa luminosité, son contraste et son temps de rendu. Si l'image est presque noire, uniforme ou surexposée, ou si le rendu est trop lent, ces mesures sont renvoyées au modèle, qui corrige son shader. Compilation et vérification partagent un maximum de 3 corrections par création.
+- **L'auto-correction.** Si le compilateur refuse le shader, son journal d'erreurs est renvoyé au modèle, qui corrige son propre code. La boucle s'affiche en magenta. Les erreurs les plus fréquentes sont d'abord corrigées sur place en quelques millisecondes, sans aller-retour avec le modèle : un nombre entier écrit là où il faut un décimal (`float x = 0;`) ou sans le suffixe `u` dans un calcul non signé, un tableau initialisé avec des accolades, une variable qui porte le nom d'une fonction de GLSL (`float floor = …`). La retouche n'est gardée que si le shader compile ensuite entièrement, et elle est signalée dans le panneau de réflexion.
+- **La vérification de l'image.** Un shader peut compiler et ne rien montrer. Avant de l'afficher, Ultra Forge le rend hors écran à trois instants et mesure sur ton GPU sa luminosité, son contraste et son temps de rendu. Si l'image est presque noire, uniforme, vide de toute forme ou surexposée, ou si le rendu est trop lent, ces mesures sont renvoyées au modèle, qui corrige son shader. Compilation et vérification partagent un maximum de 3 corrections par création.
 - **La mémoire de la conversation.** Le mode « Faire évoluer » modifie la scène en cours (« plus de brume », « passe en hiver ») au lieu de repartir de zéro.
 - **Les chiffres.** Le délai avant le premier jeton, le débit en jetons par seconde, le nombre de jetons de réflexion et de code, et la durée de chaque création.
 
@@ -73,7 +73,7 @@ Toutes les options se règlent dans `.env` :
 | `AI_GATEWAY_API_KEY` | Alternative : Vercel AI Gateway |
 | `NEMOTRON_MODEL` | Identifiant du modèle, `nvidia/nemotron-3-ultra-550b-a55b` par défaut |
 | `NEMOTRON_BASE_URL` / `NEMOTRON_API_KEY` | Endpoint auto-hébergé compatible OpenAI (vLLM, SGLang, NIM) |
-| `MAX_TOKENS` | Longueur maximale d'une réponse, 16000 par défaut |
+| `MAX_TOKENS` | Longueur maximale d'une réponse (réflexion comprise), 32000 par défaut |
 | `PORT` | Port local, 5177 par défaut (l'option `--port=` en ligne de commande est prioritaire) |
 
 ## En cas de problème
@@ -91,13 +91,14 @@ Toutes les options se règlent dans `.env` :
 ```
 server.mjs          serveur local : fichiers statiques et relais vers le modèle (la clé reste côté serveur)
 lib/prompt.mjs      consignes données au modèle (format de sortie, contraintes GLSL, sécurité visuelle)
-lib/skeleton.mjs    squelette de shader éprouvé que le modèle prend pour base
+lib/skeleton.mjs    squelettes de shader éprouvés que le modèle prend pour base (scènes ouvertes, espaces fermés)
+lib/recipes.mjs     recettes testées pour les sujets difficiles (cristaux facettés, objets lumineux)
 lib/mock.mjs        réponse préenregistrée pour npm run mock
 public/js/app.js    déroulé : réflexion, écriture, compilation, vérification, corrections, rendu
 public/js/renderer.js  moteur WebGL2 : noyau lumineux, transitions, garde-fou anti-flash, résolution adaptative, mesure hors écran
 public/js/shaders.js   shaders de l'interface et enveloppe des shaders générés
 public/js/forge.js     flux du modèle, lecture de sa réponse, messages de réparation et de vérification
-public/js/autofix.js   retouche locale des nombres entiers écrits sans décimale
+public/js/autofix.js   retouche locale des erreurs de compilation les plus fréquentes
 ```
 
 Le serveur n'écoute que sur 127.0.0.1 et refuse les requêtes venant d'autres sites, pour que personne d'autre ne puisse consommer ta clé.
